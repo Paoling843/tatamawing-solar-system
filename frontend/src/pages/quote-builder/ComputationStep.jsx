@@ -116,7 +116,7 @@ export default function ComputationStep({ rows, load, timeFormat = '24', onBack,
                         label="Solar panels"
                         value={panels}
                         unit="panels"
-                        note={`${formatWhole(load.inverterSize)} W ÷ ${PANEL_WATTS} W per panel, rounded down`}
+                        note={`${formatWhole(load.inverterSize)} W ÷ ${PANEL_WATTS} W per panel, rounded up`}
                         style={styles.needDivider}
                     />
                 </dl>

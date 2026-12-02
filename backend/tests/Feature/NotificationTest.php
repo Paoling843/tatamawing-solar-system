@@ -72,6 +72,9 @@ class NotificationTest extends TestCase
     public function test_customer_is_notified_when_installation_is_scheduled_and_moved(): void
     {
         Mail::fake();
+        // Fix "today" before the dates below, so a date in the past is never
+        // refused by the "after or equal to today" rule
+        $this->travelTo('2026-11-20 08:00:00');
         $customerUser = User::factory()->create(['role' => 'customer']);
         $request = $this->pendingRequest($customerUser);
         $admin = $this->admin();

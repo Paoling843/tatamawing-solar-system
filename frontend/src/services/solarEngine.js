@@ -207,9 +207,10 @@ export function exceedsLargestPackage(inverterSize) {
     return inverterSize > PACKAGES[PACKAGES.length - 1].watts;
 }
 
-// Panels the inverter size calls for: inverter size ÷ 610 W, rounded down
+// Panels the inverter size calls for: inverter size ÷ 610 W, rounded up
+// (a part of a panel still needs a whole panel)
 export function panelsForInverterSize(inverterSize) {
-    return Math.floor(inverterSize / PANEL_WATTS);
+    return Math.ceil(inverterSize / PANEL_WATTS);
 }
 
 // Recommended panel count for a package: panelsForInverterSize(), kept
