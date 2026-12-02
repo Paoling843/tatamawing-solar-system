@@ -240,12 +240,12 @@ class SolarComputationService
     }
 
     /**
-     * Recommended panel count: inverter size ÷ 610 W, rounded down, kept
+     * Recommended panel count: inverter size ÷ 610 W, rounded up, kept
      * inside the package's panel range (panelDefault–panelMax).
      */
     public function recommendPanelCount(float $inverterSizeW, array $package): int
     {
-        $panels = (int) floor($inverterSizeW / self::PANEL_WATTS);
+        $panels = (int) ceil($inverterSizeW / self::PANEL_WATTS);
 
         return max($package['panelDefault'], min($package['panelMax'], $panels));
     }

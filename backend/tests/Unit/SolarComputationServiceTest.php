@@ -82,7 +82,8 @@ class SolarComputationServiceTest extends TestCase
     {
         // The client's example: 2 × 1 hp aircon, 1 hp water pump, 120 W freezer,
         // 2,000 W induction cooker. Total load 1,600 + 800 + 120 + 2,000 = 4,520 W,
-        // + 2,000 = 6,520 W → 8 kW. Panels: 6,520 ÷ 610 = 10.69 → 10.
+        // + 2,000 = 6,520 W → 8 kW. Panels: 6,520 ÷ 610 = 10.69 → 11 (rounded up;
+        // the client's original example rounded down to 10).
         $rows = [
             ['appliance_type' => 'aircon', 'hp' => 1, 'qty' => 2, 'day_from' => 13, 'day_to' => 16, 'night_from' => 20, 'night_to' => 22],
             ['appliance_type' => 'water_pump', 'hp' => 1, 'qty' => 1, 'day_from' => 8, 'day_to' => 9],
@@ -96,19 +97,19 @@ class SolarComputationServiceTest extends TestCase
 
         $result = $this->engine->evaluate($rows, 8, 10, 205);
         $this->assertSame(8, $result['recommended_package']['kw']);
-        $this->assertSame(10, $result['recommended_panels']);
+        $this->assertSame(11, $result['recommended_panels']);
         $this->assertFalse($result['exceeds_max_package']);
     }
 
-    public function test_recommended_panels_round_down_within_the_package_range(): void
+    public function test_recommended_panels_round_up_within_the_package_range(): void
     {
         [$kw5, , $kw8, , $kw12] = SolarComputationService::PACKAGES;
 
-        $this->assertSame(6, $this->engine->recommendPanelCount(4150, $kw5));   // 6.80 → 6
+        $this->assertSame(7, $this->engine->recommendPanelCount(4150, $kw5));   // 6.80 → 7
         $this->assertSame(10, $this->engine->recommendPanelCount(6100, $kw8));  // exactly 10
-        $this->assertSame(10, $this->engine->recommendPanelCount(6099, $kw8));  // 9 → raised to the 8 kW minimum
-        $this->assertSame(4, $this->engine->recommendPanelCount(2000, $kw5));   // 3 → raised to the 5 kW minimum
-        $this->assertSame(26, $this->engine->recommendPanelCount(20000, $kw12)); // 32 → capped at the 12 kW maximum
+        $this->assertSame(10, $this->engine->recommendPanelCount(6099, $kw8));  // 9.998 → 10
+        $this->assertSame(4, $this->engine->recommendPanelCount(2000, $kw5));   // 3.28 → 4, the 5 kW minimum
+        $this->assertSame(26, $this->engine->recommendPanelCount(20000, $kw12)); // 32.79 → 33, capped at the 12 kW maximum
     }
 
     public function test_package_recommendation_boundaries(): void
@@ -216,7 +217,7 @@ class SolarComputationServiceTest extends TestCase
         $result = $this->engine->evaluate($rows, 10, 14, 100);
 
         $this->assertSame(5, $result['recommended_package']['kw']);
-        $this->assertSame(14, $result['recommended_panels']); // 3,500 ÷ 610 = 5 → raised to the 10 kW minimum
+        $this->assertSame(14, $result['recommended_panels']); // 3,500 ÷ 610 = 5.74 → 6 → raised to the 10 kW minimum
         $this->assertSame(10, $result['package']['kw']);
         $this->assertSame(205, $result['recommended_battery']['ah']); // 4,500 Wh night > 4,096
         $this->assertSame(100, $result['battery']['ah']);
