@@ -34,15 +34,18 @@ jobs:
         uses: shivammathur/setup-php@v2
         with:
           php-version: '8.2'
-          extensions: mbstring, pdo, pdo_mysql
-
-      - name: Install dependencies
-        run: composer install --no-interaction --prefer-dist
+          extensions: mbstring, pdo, pdo_mysql, pdo_sqlite, sqlite3, bcmath, gd, zip, intl, fileinfo, xml, ctype
 
       - name: Prepare environment
+        run: cp .env.example .env
+
+      - name: Install dependencies
+        run: composer install --no-interaction --prefer-dist --no-scripts
+
+      - name: Generate key and discover packages
         run: |
-          cp .env.example .env
           php artisan key:generate
+          php artisan package:discover --ansi
 
       - name: Run migrations
         run: php artisan migrate --force
