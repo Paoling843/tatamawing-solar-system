@@ -93,3 +93,8 @@ jobs:
           name: playwright-report
           path: frontend/playwright-report/
           retention-days: 14
+
+      - name: Show Laravel log on failure
+        if: failure()
+        working-directory: backend
+        run: tail -n 80 storage/logs/laravel.log || echo "no log file" 

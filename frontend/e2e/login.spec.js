@@ -84,6 +84,7 @@ test('customer can generate a quotation based on appliances and log in to submit
   await page.getByRole('button', { name: 'Show' }).press('Tab');
   await page.getByRole('textbox', { name: 'Password' }).fill('password123');
   await page.getByRole('textbox', { name: 'Password' }).press('Enter');
+  await expect(page.getByRole('textbox', { name: 'Password' })).toBeHidden({ timeout: 15000 });
   await page.getByRole('button', { name: 'Send quotation request' }).click();
   await page.getByLabel('Municipality / city in').selectOption('Barcelona');
   await page.getByRole('combobox', { name: 'Barangay' }).click();
