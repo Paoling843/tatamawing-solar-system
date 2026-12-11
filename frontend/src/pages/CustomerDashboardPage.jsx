@@ -342,7 +342,7 @@ export default function CustomerDashboardPage() {
                                                         textAlign: 'right',
                                                         fontWeight: 700,
                                                         whiteSpace: 'nowrap',
-                                                        color: qr.status === 'cancelled' ? '#7A837E' : INK,
+                                                        color: qr.status === 'cancelled' ? '#5f6964' : INK,
                                                     }}>
                                                         {formatCurrency(qr.quotation?.total_amount || qr.solar_computation?.estimated_cost)}
                                                         {priceWasUpdated(qr) && (

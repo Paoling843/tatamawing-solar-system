@@ -12,7 +12,7 @@ export const adminTokens = {
     body: '#3A4440',
     muted: '#5F6A65',       // secondary text (5.7:1 on white)
     faint: '#5F6A65',       // the lightest grey used for text
-    subtle: '#7A837E',      // timestamps and small meta text, as in the mockups
+    subtle: '#5f6964',      // timestamps and small meta text, as in the mockups
     page: '#F5F5F2',
     surface: '#FFFFFF',
     border: '#E3E3DE',

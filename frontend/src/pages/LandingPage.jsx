@@ -33,8 +33,10 @@ export default function LandingPage() {
                 onLogoClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
                 onGetStarted={start}
             />
-            <EngineLanding onStart={start} onSetInstallation={setInstallation} />
-            <QuotationFormPage embedded />
+            <main>
+                <EngineLanding onStart={start} onSetInstallation={setInstallation} />
+                <QuotationFormPage embedded />
+            </main>
             <LandingFooter user={user} onStart={start} />
         </div>
     );

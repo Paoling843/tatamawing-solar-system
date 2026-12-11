@@ -96,38 +96,41 @@ export default function ExternalInstallationRequestPage() {
 
     if (success) {
         return (
-            <main style={styles.page}>
-                <section style={styles.card}>
-                    <CheckCircleIcon size={42} color={colors.success} />
-                    <h1 style={styles.title}>Request received</h1>
-                    <p style={styles.subtitle}>
-                        Your installation request is pending review. We have sent a secure status link to your email.
-                    </p>
-                    <a href={success.status_url} style={styles.statusLink}>Check request status</a>
-                    <button type="button" onClick={() => navigate('/')} style={styles.secondaryButton}>
-                        Return to home
-                    </button>
-                </section>
+            <div style={styles.page}>
+                <main>
+                    <section style={styles.card}>
+                        <CheckCircleIcon size={42} color={colors.success} />
+                        <h1 style={styles.title}>Request received</h1>
+                        <p style={styles.subtitle}>
+                            Your installation request is pending review. We have sent a secure status link to your email.
+                        </p>
+                        <a href={success.status_url} style={styles.statusLink}>Check request status</a>
+                        <button type="button" onClick={() => navigate('/')} style={styles.secondaryButton}>
+                            Return to home
+                        </button>
+                    </section>
+                </main>
                 <PageFooter />
-            </main>
+            </div>
         );
     }
 
     return (
-        <main style={styles.page}>
-            <section style={styles.card}>
-                <button type="button" className="btn-primary" onClick={() => navigate('/')} style={smallGreenButton}>
-                    ← Back to TataMawing Solar
-                </button>
-                <div style={styles.eyebrow}>INSTALLATION SERVICE</div>
-                <h1 style={styles.title}>Set your installation date</h1>
-                <p style={styles.subtitle}>
-                    Already have a quotation from another solar company? Send it to our team and we will review your installation request.
-                </p>
+        <div style={styles.page}>
+            <main>
+                <section style={styles.card}>
+                    <button type="button" className="btn-primary" onClick={() => navigate('/')} style={smallGreenButton}>
+                        ← Back to TataMawing Solar
+                    </button>
+                    <div style={styles.eyebrow}>INSTALLATION SERVICE</div>
+                    <h1 style={styles.title}>Set your installation date</h1>
+                    <p style={styles.subtitle}>
+                        Already have a quotation from another solar company? Send it to our team and we will review your installation request.
+                    </p>
 
-                {error && <div style={styles.error}>{error}</div>}
+                    {error && <div style={styles.error}>{error}</div>}
 
-                <form onSubmit={handleSubmit} style={styles.form}>
+                    <form onSubmit={handleSubmit} style={styles.form}>
                     <div style={styles.grid}>
                         <Field label="Full name" error={fieldErrors.name}>
                             <input value={form.name} onChange={(event) => updateField('name', event.target.value)} style={styles.input} required />
@@ -236,10 +239,11 @@ export default function ExternalInstallationRequestPage() {
                             {submitting ? 'Submitting...' : 'Submit installation request'}
                         </button>
                     </div>
-                </form>
-            </section>
+                    </form>
+                </section>
+            </main>
             <PageFooter />
-        </main>
+        </div>
     );
 }
 
