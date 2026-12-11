@@ -1,29 +1,133 @@
+import { useRef, useState } from 'react';
 import {
     APPLIANCES, HP_OPTIONS, DAY_SLOTS, NIGHT_SLOTS, PACKAGES, DEFAULT_RATE_PER_KWH,
-    computeRow, exceedsLargestPackage, formatHour, formatWhole, formatDecimal, monthLabel, peso,
+    computeRow, isRowComplete, exceedsLargestPackage, formatHour, formatWhole, formatDecimal, monthLabel, peso,
 } from '../../services/solarEngine';
 import StepBanner from './StepBanner';
 import { Q, qs } from './calcTheme';
 
+// A new, empty appliance. The id only exists so React can tell rows apart.
+function newRow() {
+    return {
+        id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+        appliance: 'other',
+        customName: '',
+        hp: '1',
+        watts: '',
+        qty: '',
+        dayFrom: '',
+        dayTo: '',
+        nightFrom: '',
+        nightTo: '',
+    };
+}
+
+// One field change on the appliance in the form, cleaned up
+function applyRowChange(row, key, rawValue) {
+    // Watts and quantity are whole numbers, so strip anything else as they type
+    const value = key === 'watts' || key === 'qty' ? rawValue.replace(/[^0-9]/g, '') : rawValue;
+    const next = { ...row, [key]: value };
+
+    // If a new "from" hour is at or after the "to" hour, clear "to" so the
+    // appliance never holds an impossible time range
+    if (key === 'dayFrom' && value !== '' && next.dayTo !== '' && Number(next.dayTo) <= Number(value)) {
+        next.dayTo = '';
+    }
+    if (key === 'nightFrom' && value !== '' && next.nightTo !== '' && Number(next.nightTo) <= Number(value)) {
+        next.nightTo = '';
+    }
+    return next;
+}
+
+// True when something was typed or picked in the form (besides the type)
+function hasInput(row) {
+    return ['customName', 'watts', 'qty', 'dayFrom', 'dayTo', 'nightFrom', 'nightTo']
+        .some((key) => String(row[key]).trim() !== '');
+}
+
 // STEP 1 — the appliance list, the live recommendation, and the two
-// reference bills. All state lives in QuotationFormPage; this component only
-// displays it and reports changes back through the on... callbacks.
-// Look from the "Customer · Request quotation, step 1" mockup.
+// reference bills. The list (rows) lives in QuotationFormPage; this component
+// keeps only the one appliance being typed or edited in the form. Pressing
+// "Add to list" hands a finished appliance to the page (onAddRow), and the
+// table below the form shows everything added so far, so the page stays short
+// however many appliances there are.
 export default function ApplianceLoadStep({
-    rows, load, selection, savings, timeFormat, touched, attempted, loadReady,
-    bills, onTimeFormatChange, onRowChange, onTouch, onAddRow, onRemoveRow,
+    rows, load, selection, savings, timeFormat, attempted, loadReady,
+    bills, onTimeFormatChange, onAddRow, onUpdateRow, onRemoveRow,
     onBillChange, onContinue,
 }) {
     const hour = (h) => formatHour(h, timeFormat);
+    const formRef = useRef(null);
 
-    // A "Required" error shows only after the customer has left the field
-    // (touched) or pressed Continue (attempted) — never on a brand-new row.
-    const seen = (row, key) => Boolean(touched[`${row.id}:${key}`]) || attempted;
+    // The appliance in the form; editingId is the row it came from (null = adding)
+    const [entry, setEntry] = useState(newRow);
+    const [editingId, setEditingId] = useState(null);
+    // "Required" shows once a field was left (touched) or Add was pressed (formAttempted)
+    const [touched, setTouched] = useState({});
+    const [formAttempted, setFormAttempted] = useState(false);
+    const [pendingMsg, setPendingMsg] = useState('');
 
     const hasLoad = load.totalLoad > 0;
     const recommended = PACKAGES[selection.recommendedPkgIndex];
     const tooBig = exceedsLargestPackage(load.inverterSize);
-    const named = rows.filter((row) => computeRow(row).rowWatts > 0).length;
+    const editingIndex = rows.findIndex((row) => row.id === editingId);
+
+    const resetForm = () => {
+        setEntry(newRow());
+        setEditingId(null);
+        setTouched({});
+        setFormAttempted(false);
+    };
+
+    const changeEntry = (key, value) => {
+        setEntry((prev) => applyRowChange(prev, key, value));
+        setPendingMsg('');
+    };
+
+    const saveEntry = () => {
+        if (!isRowComplete(entry)) {
+            setFormAttempted(true);
+            return;
+        }
+        if (editingId) onUpdateRow(entry);
+        else onAddRow(entry);
+        resetForm();
+        setPendingMsg('');
+    };
+
+    const startEdit = (row) => {
+        setEntry({ ...row });
+        setEditingId(row.id);
+        setTouched({});
+        setFormAttempted(false);
+        setPendingMsg('');
+        formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    };
+
+    const removeRow = (id) => {
+        if (id === editingId) resetForm();
+        onRemoveRow(id);
+    };
+
+    // A filled-in appliance still in the form is added on the way to Step 2;
+    // a half-filled one has to be finished or cleared first
+    const handleCompute = () => {
+        if (editingId) {
+            setPendingMsg('Save or cancel the changes to the appliance in the form first.');
+            return;
+        }
+        if (hasInput(entry)) {
+            if (isRowComplete(entry)) {
+                onContinue(entry);
+                resetForm();
+            } else {
+                setFormAttempted(true);
+                setPendingMsg('Add the appliance in the form to your list, or clear it.');
+            }
+            return;
+        }
+        onContinue();
+    };
 
     return (
         <div className="se-step" style={qs.page}>
@@ -34,7 +138,7 @@ export default function ApplianceLoadStep({
                 <div style={qs.cardHead}>
                     <div style={{ minWidth: 0 }}>
                         <h2 id="appl-h" style={qs.h2}>Your appliances</h2>
-                        <p style={qs.sub}>Add each appliance and the hours you use it. We use this to size your system.</p>
+                        <p style={qs.sub}>Fill in one appliance, press <strong>Add to list</strong>, then add the next. We use this to size your system.</p>
                         {/* Reminders: the anonymous calculator tracking (quoteTracker.js) and required fields */}
                         <p style={styles.smallNote}>
                             Your visit stays anonymous until you send a request.{' '}
@@ -47,38 +151,34 @@ export default function ApplianceLoadStep({
                     <TimeFormatToggle value={timeFormat} onChange={onTimeFormatChange} />
                 </div>
 
-                {rows.length === 0 ? (
-                    <p style={{ margin: 0, padding: '28px 20px', textAlign: 'center', color: Q.muted }}>
-                        <strong style={{ color: Q.ink }}>No appliances yet.</strong> Add an appliance below, then set its wattage, quantity and hours.
-                    </p>
-                ) : (
-                    <ol style={styles.list}>
-                        {rows.map((row, i) => (
-                            <ApplianceRow
-                                key={row.id}
-                                n={i + 1}
-                                row={row}
-                                hour={hour}
-                                wattsInvalid={seen(row, 'watts')}
-                                qtyInvalid={seen(row, 'qty')}
-                                onChange={(key, value) => onRowChange(row.id, key, value)}
-                                onTouch={(key) => onTouch(row.id, key)}
-                                onRemove={() => onRemoveRow(row.id)}
-                            />
-                        ))}
-                    </ol>
-                )}
+                <div style={styles.listBody}>
+                    <div ref={formRef}>
+                        <ApplianceForm
+                            row={entry}
+                            n={editingIndex >= 0 ? editingIndex + 1 : null}
+                            hour={hour}
+                            wattsInvalid={Boolean(touched.watts) || formAttempted}
+                            qtyInvalid={Boolean(touched.qty) || formAttempted}
+                            onChange={changeEntry}
+                            onTouch={(key) => setTouched((prev) => ({ ...prev, [key]: true }))}
+                            onSave={saveEntry}
+                            onCancel={resetForm}
+                        />
+                    </div>
+
+                    <ApplianceTable
+                        rows={rows}
+                        hour={hour}
+                        editingId={editingId}
+                        onEdit={startEdit}
+                        onRemove={removeRow}
+                    />
+                </div>
 
                 <div style={styles.listFoot}>
-                    <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '12px' }}>
-                        <button type="button" className="c-btn c-btn-secondary" onClick={onAddRow} style={{ height: '40px', fontSize: '14px' }}>
-                            <PlusGlyph />
-                            Add appliance
-                        </button>
-                        <span style={{ fontSize: '13px', color: Q.muted }}>
-                            Aircon and water pump: hp × 800 W. Others: the wattage on the unit's label.
-                        </span>
-                    </div>
+                    <span style={{ fontSize: '13px', color: Q.muted }}>
+                        Aircon and water pump: hp × 800 W. Others: the wattage on the unit's label.
+                    </span>
                     <div style={styles.totalPill}>
                         <span style={{ color: '#1F4D3A' }}>Total daily use</span>
                         <span style={{ fontSize: '20px', fontWeight: 700, color: Q.green }}>{formatWhole(load.grand)} Wh</span>
@@ -159,25 +259,23 @@ export default function ApplianceLoadStep({
             </section>
 
             <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', alignItems: 'center', gap: '12px' }}>
-                {!loadReady && attempted ? (
+                {pendingMsg || (!loadReady && attempted) ? (
                     <span role="alert" style={{ ...qs.alert, padding: '9px 12px' }}>
-                        {rows.length
-                            ? 'Fill in the wattage and quantity on every appliance to continue.'
-                            : 'Add at least one appliance to continue.'}
+                        {pendingMsg || 'Add at least one appliance to the list to continue.'}
                     </span>
                 ) : (
                     <span style={{ color: Q.muted }}>
                         {loadReady
-                            ? `${named} appliance${named === 1 ? '' : 's'} · ${formatWhole(load.grand)} Wh a day`
-                            : 'Add at least one appliance with watts and quantity.'}
+                            ? `${rows.length} appliance${rows.length === 1 ? '' : 's'} · ${formatWhole(load.grand)} Wh a day`
+                            : 'Add at least one appliance to the list.'}
                     </span>
                 )}
                 {/* Still pressable when not ready, so it can show what's missing */}
                 <button
                     type="button"
                     className="c-btn c-btn-primary"
-                    aria-disabled={!loadReady}
-                    onClick={onContinue}
+                    aria-disabled={!loadReady && !isRowComplete(entry)}
+                    onClick={handleCompute}
                     style={qs.bigBtn}
                 >
                     Compute recommendation
@@ -211,9 +309,11 @@ function TimeFormatToggle({ value, onChange }) {
     );
 }
 
-function ApplianceRow({ n, row, hour, wattsInvalid, qtyInvalid, onChange, onTouch, onRemove }) {
-    // Recompute this row's numbers so we can show watts and hours
+// The one appliance form: adds a new appliance, or edits one from the table (n set)
+function ApplianceForm({ row, n, hour, wattsInvalid, qtyInvalid, onChange, onTouch, onSave, onCancel }) {
+    // Recompute this appliance's numbers so we can show watts and hours
     const c = computeRow(row);
+    const editing = n !== null;
     const wattsMissing = !c.usesHp && !(Number(row.watts) > 0) && wattsInvalid;
     const qtyMissing = !(Number(row.qty) > 0) && qtyInvalid;
     const wh = c.dayWh + c.nightWh;
@@ -236,12 +336,19 @@ function ApplianceRow({ n, row, hour, wattsInvalid, qtyInvalid, onChange, onTouc
     });
 
     return (
-        <li style={styles.applCard}>
-            <div style={styles.applHead}>
-                <span aria-hidden="true" style={styles.numTile}>{n}</span>
+        <form
+            aria-labelledby="appl-form-h"
+            onSubmit={(e) => { e.preventDefault(); onSave(); }}
+            style={styles.formCard}
+        >
+            <div style={styles.formHead}>
+                <span aria-hidden="true" style={styles.numTile}>{editing ? n : <PlusGlyph />}</span>
+                <h3 id="appl-form-h" style={{ margin: 0, fontSize: '15px', fontWeight: 700, flex: '0 1 auto' }}>
+                    {editing ? `Editing appliance #${n}` : 'Add an appliance'}
+                </h3>
                 <div style={{ flex: '1 1 260px', display: 'flex', flexWrap: 'wrap', gap: '8px', minWidth: 0 }}>
                     <label style={{ flex: '1 1 200px', minWidth: 0 }}>
-                        <span style={qs.srOnly}>Appliance {n}</span>
+                        <span style={qs.srOnly}>Appliance</span>
                         <select
                             value={row.appliance}
                             onChange={(e) => onChange('appliance', e.target.value)}
@@ -252,7 +359,7 @@ function ApplianceRow({ n, row, hour, wattsInvalid, qtyInvalid, onChange, onTouc
                     </label>
                     {row.appliance === 'other' && (
                         <label style={{ flex: '1 1 200px', minWidth: 0 }}>
-                            <span style={qs.srOnly}>Name of appliance {n}</span>
+                            <span style={qs.srOnly}>Name of the appliance</span>
                             <input
                                 value={row.customName}
                                 onChange={(e) => onChange('customName', e.target.value)}
@@ -265,16 +372,6 @@ function ApplianceRow({ n, row, hour, wattsInvalid, qtyInvalid, onChange, onTouc
                 <span style={{ fontSize: '13px', color: wh ? '#1F6B45' : Q.subtle, whiteSpace: 'nowrap' }}>
                     {wh ? `About ${formatWhole(wh)} Wh a day` : 'Fill in watts, quantity and hours'}
                 </span>
-                <button
-                    type="button"
-                    className="c-btn c-btn-danger"
-                    onClick={onRemove}
-                    aria-label={`Remove ${c.name || `appliance ${n}`}`}
-                    style={{ borderColor: 'transparent' }}
-                >
-                    <TrashGlyph />
-                    Remove
-                </button>
             </div>
 
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '20px 32px', padding: '16px' }}>
@@ -375,7 +472,125 @@ function ApplianceRow({ n, row, hour, wattsInvalid, qtyInvalid, onChange, onTouc
                     </div>
                 </fieldset>
             </div>
-        </li>
+
+            <div style={styles.formFoot}>
+                {editing && (
+                    <button type="button" className="c-btn c-btn-secondary" onClick={onCancel} style={{ height: '40px', fontSize: '14px' }}>
+                        Cancel
+                    </button>
+                )}
+                <button type="submit" className="c-btn c-btn-primary" style={{ height: '40px', fontSize: '14px' }}>
+                    {editing ? 'Save changes' : <><PlusGlyph />Add to list</>}
+                </button>
+            </div>
+        </form>
+    );
+}
+
+// The appliances added so far: a table on wider screens, stacked cards on
+// phones (engine.css switches between them)
+function ApplianceTable({ rows, hour, editingId, onEdit, onRemove }) {
+    if (rows.length === 0) {
+        return (
+            <p style={styles.emptyList}>
+                <strong style={{ color: Q.ink }}>No appliances yet.</strong> Fill in the form above and press Add to list.
+            </p>
+        );
+    }
+
+    const nightLabel = (h) => hour(h) + (Number(h) >= 24 ? ' +1' : '');
+    const items = rows.map((row, i) => {
+        const c = computeRow(row);
+        return {
+            row,
+            n: i + 1,
+            name: c.name || 'Appliance',
+            watts: c.usesHp ? `${row.hp} hp · ${formatWhole(c.watts)} W` : `${formatWhole(c.watts)} W`,
+            qty: c.qty,
+            day: c.dayHours ? `${hour(Number(row.dayFrom))}–${hour(Number(row.dayTo))}` : '—',
+            night: c.nightHours ? `${nightLabel(Number(row.nightFrom))}–${nightLabel(Number(row.nightTo))}` : '—',
+            wh: formatWhole(c.dayWh + c.nightWh),
+            editing: row.id === editingId,
+        };
+    });
+
+    const actions = (item) => (item.editing ? (
+        <span style={styles.editingTag}>Editing above</span>
+    ) : (
+        <span style={{ display: 'flex', justifyContent: 'flex-end', gap: '6px' }}>
+            <button
+                type="button"
+                className="c-btn c-btn-secondary"
+                onClick={() => onEdit(item.row)}
+                aria-label={`Edit ${item.name}`}
+                style={styles.rowBtn}
+            >
+                Edit
+            </button>
+            <button
+                type="button"
+                className="c-btn c-btn-danger"
+                onClick={() => onRemove(item.row.id)}
+                aria-label={`Remove ${item.name}`}
+                style={{ ...styles.rowBtn, borderColor: 'transparent' }}
+            >
+                <TrashGlyph />
+                Remove
+            </button>
+        </span>
+    ));
+
+    return (
+        <>
+            <div className="se-appl-table-wrap" style={styles.tableWrap}>
+                <table style={styles.table}>
+                    <caption style={qs.srOnly}>Appliances added</caption>
+                    <thead>
+                        <tr>
+                            <th scope="col" style={styles.th}>#</th>
+                            <th scope="col" style={styles.th}>Appliance</th>
+                            <th scope="col" style={styles.th}>Watts</th>
+                            <th scope="col" style={styles.th}>Qty</th>
+                            <th scope="col" style={styles.th}>Daytime</th>
+                            <th scope="col" style={styles.th}>Nighttime</th>
+                            <th scope="col" style={{ ...styles.th, textAlign: 'right' }}>Wh/day</th>
+                            <th scope="col" style={{ ...styles.th, textAlign: 'right' }}><span style={qs.srOnly}>Actions</span></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {items.map((item) => (
+                            <tr key={item.row.id} style={item.editing ? styles.editingRow : undefined}>
+                                <td style={{ ...styles.td, color: Q.muted, fontWeight: 700 }}>{item.n}</td>
+                                <td style={{ ...styles.td, fontWeight: 600 }}>{item.name}</td>
+                                <td style={styles.td}>{item.watts}</td>
+                                <td style={styles.td}>{item.qty}</td>
+                                <td style={styles.td}>{item.day}</td>
+                                <td style={styles.td}>{item.night}</td>
+                                <td style={{ ...styles.td, textAlign: 'right', fontWeight: 700 }}>{item.wh}</td>
+                                <td style={{ ...styles.td, textAlign: 'right' }}>{actions(item)}</td>
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
+            </div>
+
+            <ul className="se-appl-cards" aria-label="Appliances added" style={styles.cardList}>
+                {items.map((item) => (
+                    <li key={item.row.id} style={styles.applItem(item.editing)}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', gap: '8px' }}>
+                            <strong>{item.n} · {item.name}</strong>
+                            <strong style={{ color: Q.green, whiteSpace: 'nowrap' }}>{item.wh} Wh</strong>
+                        </div>
+                        <div style={{ color: Q.body }}>{item.watts} × {item.qty}</div>
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 14px', fontSize: '13px', color: Q.body }}>
+                            <span>Day {item.day}</span>
+                            <span>Night {item.night}</span>
+                        </div>
+                        <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '4px' }}>{actions(item)}</div>
+                    </li>
+                ))}
+            </ul>
+        </>
     );
 }
 
@@ -504,16 +719,39 @@ const styles = {
     smallNote: { margin: '6px 0 0', fontSize: '13px', color: Q.muted },
     req: { color: Q.danger, fontWeight: 700 },
     segments: { display: 'flex', border: `1px solid ${Q.control}`, borderRadius: '6px', padding: '3px', gap: '2px' },
-    list: { listStyle: 'none', margin: 0, padding: '16px 20px', display: 'flex', flexDirection: 'column', gap: '14px' },
-    applCard: { border: `1px solid ${Q.line}`, borderRadius: '6px' },
-    applHead: {
+    listBody: { padding: '16px 20px', display: 'flex', flexDirection: 'column', gap: '16px' },
+    formCard: { margin: 0, border: `1px solid ${Q.tintBorder}`, borderRadius: '6px', background: '#FFFFFF' },
+    formHead: {
         display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '10px 14px', padding: '14px 16px',
-        borderBottom: `1px solid ${Q.rowLine}`, background: Q.headBg, borderRadius: '6px 6px 0 0',
+        borderBottom: `1px solid ${Q.tintBorder}`, background: Q.tintSoft, borderRadius: '6px 6px 0 0',
+    },
+    formFoot: {
+        display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', gap: '8px', padding: '0 16px 16px',
     },
     numTile: {
         width: '26px', height: '26px', borderRadius: '6px', background: Q.green, color: '#FFFFFF', fontSize: '13px',
         fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 'none',
     },
+    emptyList: {
+        margin: 0, padding: '22px 16px', textAlign: 'center', color: Q.muted,
+        border: `1px dashed ${Q.line}`, borderRadius: '6px',
+    },
+    tableWrap: { border: `1px solid ${Q.line}`, borderRadius: '6px', overflowX: 'auto' },
+    table: { width: '100%', borderCollapse: 'collapse', fontSize: '14px' },
+    th: {
+        textAlign: 'left', padding: '10px 12px', background: Q.headBg, borderBottom: `1px solid ${Q.line}`,
+        fontSize: '12px', fontWeight: 700, letterSpacing: '0.04em', textTransform: 'uppercase', color: Q.muted,
+        whiteSpace: 'nowrap',
+    },
+    td: { padding: '10px 12px', borderBottom: `1px solid ${Q.rowLine}`, verticalAlign: 'middle', whiteSpace: 'nowrap' },
+    editingRow: { background: Q.tint, boxShadow: `inset 4px 0 0 ${Q.green}` },
+    editingTag: { fontSize: '13px', fontWeight: 700, color: '#1F6B45', whiteSpace: 'nowrap' },
+    rowBtn: { height: '34px', padding: '0 12px', fontSize: '13px' },
+    cardList: { listStyle: 'none', margin: 0, padding: 0, flexDirection: 'column', gap: '10px' },
+    applItem: (editing) => ({
+        border: `1px solid ${editing ? Q.tintBorder : Q.line}`, background: editing ? Q.tint : '#FFFFFF',
+        borderRadius: '6px', padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: '6px',
+    }),
     fieldWrap: { display: 'flex', flexDirection: 'column', gap: '4px', minWidth: 0 },
     notNeeded: {
         height: '40px', boxSizing: 'border-box', display: 'flex', alignItems: 'center', padding: '0 10px',
