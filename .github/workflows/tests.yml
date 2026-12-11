@@ -41,6 +41,12 @@ jobs:
 
       - name: Install dependencies
         run: composer install --no-interaction --prefer-dist --no-scripts
+        
+      - name: Create required folders
+        run: |
+          mkdir -p bootstrap/cache
+          mkdir -p storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs
+          chmod -R 775 bootstrap/cache storage
 
       - name: Generate key and discover packages
         run: |
