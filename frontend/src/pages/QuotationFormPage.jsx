@@ -67,22 +67,6 @@ function recommendationFor(rows) {
 }
 
 
-// A new, empty appliance row. The id only exists so React can tell rows apart.
-function newRow() {
-    return {
-        id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-        appliance: 'other',
-        customName: '',
-        hp: '1',
-        watts: '',
-        qty: '',
-        dayFrom: '',
-        dayTo: '',
-        nightFrom: '',
-        nightTo: '',
-    };
-}
-
 // embedded: true when the calculator sits on the home page (LandingPage),
 // below the hero, instead of being its own page at /quotation/new
 export default function QuotationFormPage({ embedded = false }) {
@@ -107,10 +91,11 @@ export default function QuotationFormPage({ embedded = false }) {
     // ----- State -----
     const [screen, setScreen] = useState(draft?.screen ?? 'load');   // load | compute | package
     const [timeFormat, setTimeFormat] = useState(draft?.timeFormat ?? '24');
-    // A new visit starts with one empty appliance row, so the first input is
-    // right there instead of behind the "Add appliance" button. (A function,
-    // so newRow() runs once and not on every render.)
-    const [rows, setRows] = useState(() => draft?.rows ?? [newRow()]);
+    // The appliances the customer added to the list. Step 1 fills them in one
+    // at a time in a single form (ApplianceLoadStep), so a new visit starts
+    // with an empty list. Rows that aren't filled in (left by older drafts,
+    // which started with an empty row) are dropped.
+    const [rows, setRows] = useState(() => (draft?.rows ?? []).filter(isRowComplete));
     const [bills, setBills] = useState(() => withPreviousMonth(draft?.bills ?? [EMPTY_BILL, EMPTY_BILL]));
 
     // Where the system will be installed. Only asked for when a logged-in
@@ -204,26 +189,6 @@ export default function QuotationFormPage({ embedded = false }) {
         setRows(nextRows);
     };
 
-    const handleRowChange = (id, key, rawValue) => {
-        // Watts and quantity are whole numbers, so strip anything else as they type
-        const value = key === 'watts' || key === 'qty' ? rawValue.replace(/[^0-9]/g, '') : rawValue;
-
-        updateRows(rows.map((row) => {
-            if (row.id !== id) return row;
-            const next = { ...row, [key]: value };
-
-            // If a new "from" hour is at or after the "to" hour, clear "to" so
-            // the row never holds an impossible time range
-            if (key === 'dayFrom' && value !== '' && next.dayTo !== '' && Number(next.dayTo) <= Number(value)) {
-                next.dayTo = '';
-            }
-            if (key === 'nightFrom' && value !== '' && next.nightTo !== '' && Number(next.nightTo) <= Number(value)) {
-                next.nightTo = '';
-            }
-            return next;
-        }));
-    };
-
     // ----- Installation location (LocationDialog) -----
     const handleLocationChange = (key, value) => setLocation((prev) => (
         key === 'municipality' ? changeTown(prev, value) : { ...prev, [key]: value }
@@ -233,11 +198,17 @@ export default function QuotationFormPage({ embedded = false }) {
         setTouched((prev) => ({ ...prev, [`${id}:${key}`]: true }));
     };
 
-    const handleAddRow = () => updateRows([...rows, newRow()]);
+    // The single appliance form adds a finished row, or saves an edited one
+    const handleAddRow = (row) => updateRows([...rows, row]);
+    const handleUpdateRow = (row) => updateRows(rows.map((r) => (r.id === row.id ? row : r)));
     const handleRemoveRow = (id) => updateRows(rows.filter((row) => row.id !== id));
 
-    const handleContinue = () => {
-        if (loadReady) {
+    // pendingRow: a filled-in appliance still in the form (not yet added).
+    // It's added on the way, so pressing Compute doesn't lose it.
+    const handleContinue = (pendingRow) => {
+        const nextRows = pendingRow ? [...rows, pendingRow] : rows;
+        if (nextRows.length > 0 && nextRows.every(isRowComplete)) {
+            if (pendingRow) updateRows(nextRows);
             goTo('compute');
         } else {
             // Show every "Required" message at once
@@ -359,14 +330,12 @@ export default function QuotationFormPage({ embedded = false }) {
                     selection={selection}
                     savings={savings}
                     timeFormat={timeFormat}
-                    touched={touched}
                     attempted={attempted}
                     loadReady={loadReady}
                     bills={bills}
                     onTimeFormatChange={setTimeFormat}
-                    onRowChange={handleRowChange}
-                    onTouch={handleTouch}
                     onAddRow={handleAddRow}
+                    onUpdateRow={handleUpdateRow}
                     onRemoveRow={handleRemoveRow}
                     onBillChange={handleBillChange}
                     onContinue={handleContinue}

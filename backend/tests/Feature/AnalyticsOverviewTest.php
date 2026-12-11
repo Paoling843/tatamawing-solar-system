@@ -34,30 +34,30 @@ class AnalyticsOverviewTest extends TestCase
             ->json();
 
         $this->assertSame(365, $data['period_days']);
-        $this->assertSame(12, $data['kpis']['quotations_created']['value']);
+        $this->assertSame(30, $data['kpis']['quotations_created']['value']);
         $this->assertSame(5, $data['users']['external_requests']);
 
         // Every quotation is in exactly one package bucket
         $this->assertCount(5, $data['sizes']['packages']);
-        $this->assertSame(12, array_sum(array_column($data['sizes']['packages'], 'count')));
+        $this->assertSame(30, array_sum(array_column($data['sizes']['packages'], 'count')));
 
         // Funnel never grows from one step to the next
         $counts = array_column($data['funnel'], 'count');
         $sorted = $counts;
         rsort($sorted);
         $this->assertSame($sorted, $counts);
-        $this->assertSame(12, $counts[2]); // all 12 seeded requests were submitted through the quote builder
-        $this->assertSame(6, $counts[3]);  // 6 approved
+        $this->assertSame(30, $counts[2]); // all 30 seeded requests were submitted through the quote builder
+        $this->assertSame(22, $counts[3]); // 22 approved
 
         // Locations come from the installation site on each request
         $this->assertNotContains('Not specified', array_column($data['locations'], 'name'));
         $this->assertStringEndsWith(', Bulan', $data['locations'][0]['name']);
         $this->assertLessThanOrEqual(5, count($data['locations']));
 
-        $this->assertSame(12, $data['savings']['count']);
-        $this->assertSame(50, (int) $data['savings']['own_rate_percent']); // half entered their kWh
+        $this->assertSame(30, $data['savings']['count']);
+        $this->assertSame(50, (int) $data['savings']['own_rate_percent']); // 15 of 30 entered their kWh
         $this->assertSame(4, $data['review_queue']['pending']);
-        $this->assertSame(75, (int) $data['review_queue']['approval_rate_percent']); // 6 of 8 decided
+        $this->assertSame(88, (int) $data['review_queue']['approval_rate_percent']); // 22 of 25 decided
     }
 
     public function test_unknown_period_falls_back_to_30_days(): void

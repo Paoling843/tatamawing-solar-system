@@ -8,7 +8,7 @@ export const Q = {
     ink: '#1B2420',
     body: '#3A4440',
     muted: '#5F6A65',
-    subtle: '#7A837E',
+    subtle: '#5f6964',
     line: '#E3E3DE',
     rowLine: '#EFEFEA',
     control: '#D6D6D0',

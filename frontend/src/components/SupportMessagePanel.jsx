@@ -32,7 +32,7 @@ const T = {
     online: '#3fb26b',
     ink: '#1b2420',
     body: '#4a524e',
-    muted: '#7a837e',
+    muted: '',
     faint: '#9aa19c',
     line: '#efefea',
     border: '#ebebe6',

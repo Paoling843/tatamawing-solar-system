@@ -78,7 +78,7 @@ const prefixStyle = {
     left: '0.8rem',
     top: '50%',
     transform: 'translateY(-50%)',
-    color: '#7a837e',
+    color: '#5f6964',
     fontWeight: 600,
     fontSize: '0.9375rem',
     pointerEvents: 'none',

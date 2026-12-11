@@ -115,6 +115,13 @@
     .se-bill-fields { grid-template-columns: 1fr !important; }
 }
 
+/* Step 1 appliance list: a table on wider screens, stacked cards on phones */
+.se-appl-cards { display: none; }
+@media (max-width: 640px) {
+    .se-appl-table-wrap { display: none !important; }
+    .se-appl-cards { display: flex; }
+}
+
 /* Calculator on the home page: stop below the sticky 72px header when
    "Get Started" (or a step change) scrolls to it */
 .se-landing-calculator {

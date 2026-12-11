@@ -24,24 +24,29 @@ class BulanSorsogonSeederTest extends TestCase
         $this->seed(BulanSorsogonSeeder::class);
 
         $this->assertSame(1, User::where('role', 'admin')->count());
-        $this->assertSame(12, Customer::count());
-        $this->assertSame(12, Customer::where('address', 'like', '%Bulan, Sorsogon')->count());
+        $this->assertSame(30, Customer::count());
+        // Most live in Bulan; the rest are spread over other Sorsogon towns
+        $this->assertSame(17, Customer::where('address', 'like', '%Bulan, Sorsogon')->count());
+        $this->assertSame(30, Customer::where('address', 'like', '%, Sorsogon')->count());
 
         // Every request was computed by the engine, savings included
-        $this->assertSame(12, QuotationRequest::whereHas('solarComputation', fn ($q) => $q->whereNotNull('monthly_savings'))->count());
+        $this->assertSame(30, QuotationRequest::whereHas('solarComputation', fn ($q) => $q->whereNotNull('monthly_savings'))->count());
         $this->assertSame(4, QuotationRequest::where('status', 'pending')->count());
-        $this->assertSame(6, QuotationRequest::where('status', 'approved')->count());
-        $this->assertSame(2, QuotationRequest::where('status', 'rejected')->count());
+        $this->assertSame(22, QuotationRequest::where('status', 'approved')->count());
+        $this->assertSame(3, QuotationRequest::where('status', 'rejected')->count());
+        $this->assertSame(1, QuotationRequest::where('status', 'cancelled')->count());
 
-        // Schedules: 5 for approved quotations (one is still waiting) + 1 for a confirmed external request
-        $this->assertSame(6, InstallationSchedule::count());
+        // Schedules: 17 for approved quotations (five are still waiting) + 1 for a confirmed external request
+        $this->assertSame(18, InstallationSchedule::count());
         $this->assertFalse(InstallationSchedule::where('status', 'completed')->where('scheduled_date', '>', now())->exists());
 
+        // External quotations are stored in the database, nothing on disk
         $this->assertSame(5, ExternalInstallationRequest::count());
-        Storage::assertExists('external-installation-quotations/sample-external-quotation.pdf');
+        $this->assertSame(5, ExternalInstallationRequest::has('quotationFile')->count());
+        $this->assertEmpty(Storage::allFiles());
 
-        // Analytics: 12 converted visits plus abandoned guest visits, none in the future
-        $this->assertSame(12, QuoteSession::whereNotNull('converted_at')->count());
+        // Analytics: 30 converted visits plus abandoned guest visits, none in the future
+        $this->assertSame(30, QuoteSession::whereNotNull('converted_at')->count());
         $this->assertGreaterThan(40, QuoteSession::whereNull('converted_at')->count());
         $this->assertFalse(QuoteSession::where('created_at', '>', now())->exists());
     }
@@ -53,7 +58,7 @@ class BulanSorsogonSeederTest extends TestCase
         $this->seed(BulanSorsogonSeeder::class);
         $this->seed(BulanSorsogonSeeder::class);
 
-        $this->assertSame(12, Customer::count());
+        $this->assertSame(30, Customer::count());
     }
 
     public function test_uses_the_existing_admin_instead_of_creating_one(): void

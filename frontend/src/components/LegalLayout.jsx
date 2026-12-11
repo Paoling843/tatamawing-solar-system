@@ -116,7 +116,7 @@ const styles = {
         flex: 1,
     },
     title: { margin: 0, fontSize: 'clamp(26px, 5vw, 34px)', fontWeight: 700, letterSpacing: '-.02em' },
-    updated: { margin: '8px 0 0', fontSize: '13px', color: '#7a837e' },
+    updated: { margin: '8px 0 0', fontSize: '13px', color: '#5f6964' },
     intro: { margin: '20px 0 0', fontSize: '16px', lineHeight: 1.6, color: '#4a524e' },
     body: { marginTop: '28px', fontSize: '15px', lineHeight: 1.65, color: '#33403a' },
     section: {
@@ -138,7 +138,7 @@ const styles = {
         padding: '18px clamp(16px, 4vw, 40px)',
         borderTop: '1px solid #ebebe6',
         fontSize: '13px',
-        color: '#7a837e',
+        color: '#5f6964',
         background: '#fff',
     },
 };

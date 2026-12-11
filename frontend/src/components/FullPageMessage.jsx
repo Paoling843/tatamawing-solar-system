@@ -6,7 +6,7 @@ import { colors } from '../styles/theme';
 // actions: [{ label, onClick, primary }]
 export default function FullPageMessage({ icon, title, description, actions = [], children }) {
     return (
-        <div style={styles.page}>
+        <main style={styles.page}>
             <div role="alert" style={styles.card}>
                 {icon && <div style={styles.icon}>{icon}</div>}
                 {title && <h1 style={styles.title}>{title}</h1>}
@@ -28,7 +28,7 @@ export default function FullPageMessage({ icon, title, description, actions = []
                     </div>
                 )}
             </div>
-        </div>
+        </main>
     );
 }
 
