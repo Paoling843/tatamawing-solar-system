@@ -9,7 +9,7 @@ import { Q, qs } from './calcTheme';
 // A new, empty appliance. The id only exists so React can tell rows apart.
 function newRow() {
     return {
-        id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+        id: crypto.randomUUID(),
         appliance: 'other',
         customName: '',
         hp: '1',
