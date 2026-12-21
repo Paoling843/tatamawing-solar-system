@@ -16,9 +16,31 @@ const EMPTY = { role: 'customer', first_name: '', last_name: '', email: '', mobi
 const generatePassword = () => {
     const letters = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ';
     const digits = '23456789';
-    const pick = (set) => set[Math.floor(Math.random() * set.length)];
-    const chars = [pick(letters), pick(digits), ...Array.from({ length: 8 }, () => pick(letters + digits))];
-    return chars.sort(() => Math.random() - 0.5).join('');
+   const secureRandom = (max) => {
+    const random = new Uint32Array(1);
+    const limit = Math.floor(2 ** 32 / max) * max;
+
+    do {
+        crypto.getRandomValues(random);
+    } while (random[0] >= limit);
+
+    return random[0] % max;
+};
+
+const pick = (set) => set[secureRandom(set.length)];
+
+const chars = [
+    pick(letters),
+    pick(digits),
+    ...Array.from({ length: 8 }, () => pick(letters + digits))
+];
+
+for (let i = chars.length - 1; i > 0; i--) {
+    const j = secureRandom(i + 1);
+    [chars[i], chars[j]] = [chars[j], chars[i]];
+}
+
+return chars.join('');
 };
 
 export default function CreateUserModal({ open, onClose, onCreated }) {
